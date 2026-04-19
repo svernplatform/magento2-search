@@ -15,14 +15,55 @@ window.KoplyConfig = {
 </script>
 <script src="<?= /* @noEscape */ $widgetUrl ?>" defer></script>
 <!-- Koply Add-to-Cart handler for Magento 2 -->
+<!--
+    DEFAULT HANDLER (Luma / Blank theme):
+    If your theme is custom (Hyvä, Alpine, or any other), do NOT modify this file.
+    Instead, register your own listener for 'koply.cart.add' BEFORE this script runs,
+    and set window.KoplyCartHandled = true to prevent this default handler from loading.
+
+    Example for custom themes:
+    ===========================
+    <script>
+    window.KoplyCartHandled = true;
+    document.addEventListener('koply.cart.add', function(event) {
+        var entityId = event.detail.entity_id;
+        var qty      = event.detail.qty || 1;
+        // your theme-specific add-to-cart logic here
+    });
+    </script>
+-->
 <script>
 (function () {
     'use strict';
 
+    if (window.KoplyCartHandled) {
+        return;
+    }
+
     function koplyGetUenc() {
+        if (window.formKey && typeof window.formKey.getUenc === 'function') {
+            return window.formKey.getUenc();
+        }
         return btoa(window.location.href).replace(/[+/=]/g, function (c) {
             return {'+': '-', '/': '_', '=': ','}[c];
         });
+    }
+
+    function koplyGetFormKey() {
+        if (window.formKey && typeof window.formKey.getFormKey === 'function') {
+            return window.formKey.getFormKey();
+        }
+        return window.FORM_KEY
+            || (document.cookie.match(/form_key=([^;]+)/) || [])[1]
+            || '';
+    }
+
+    function koplyRefreshCart() {
+        if (window.customerData && typeof window.customerData.fetchCustomerData === 'function') {
+            window.customerData.fetchCustomerData(['cart']);
+        } else if (window.customerData && typeof window.customerData.reload === 'function') {
+            window.customerData.reload(['cart'], true);
+        }
     }
 
     document.addEventListener('koply.cart.add', function (event) {
@@ -35,15 +76,11 @@ window.KoplyConfig = {
             return;
         }
 
-        var formKey = window.FORM_KEY
-            || (document.cookie.match(/form_key=([^;]+)/) || [])[1]
-            || '';
-
         var params = new URLSearchParams();
         params.append('product', entityId);
         params.append('qty', qty);
         params.append('uenc', koplyGetUenc());
-        params.append('form_key', formKey);
+        params.append('form_key', koplyGetFormKey());
 
         var xhr = new XMLHttpRequest();
         xhr.open('POST', '/checkout/cart/add/', true);
@@ -54,19 +91,11 @@ window.KoplyConfig = {
             if (xhr.readyState !== XMLHttpRequest.DONE) {
                 return;
             }
-
             if (xhr.status === 200) {
-                // Refresco del mini-cart estándar Magento 2 (Luma/Blank)
-                if (window.customerData && typeof window.customerData.reload === 'function') {
-                    window.customerData.reload(['cart'], true);
-                }
-
-                // Evento genérico de éxito para temas personalizados (Alpine, Hyvä, etc.)
+                koplyRefreshCart();
                 document.dispatchEvent(new CustomEvent('koply.cart.added', {
                     detail: { entity_id: entityId, qty: qty }
                 }));
-
-                // GA4
                 window.dataLayer = window.dataLayer || [];
                 window.dataLayer.push({ event: 'add_to_cart_koply' });
             } else {
