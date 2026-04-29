@@ -90,7 +90,7 @@ Fired after a successful add-to-cart request.
 
 ## Pricing
 
-Plans start at €0 (Free) with unlimited searches on all paid plans. See full pricing at [koply.eu/#pricing](https://koply.eu/#pricing).
+Plans start at €0 (Free) with unlimited searches on all paid plans. See full pricing at [koply.eu/pricing](https://koply.eu/pricing).
 
 | Plan | Price | Products | Sites | AI features |
 |---|---|---|---|---|
